@@ -4,10 +4,10 @@
   "type": "declarative",
   "id": "chihayaanon.go-annotations",
   "name": "Go Annotations",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "winc": ">=0.4.0",
   "license": "MIT",
-  "description": "Kubebuilder marker hover, completion, and diagnostics for Go.",
+  "description": "Go annotation highlighting and Kubebuilder marker tooling.",
   "permissions": [
     { "kind": "process", "command": "go-annotations-lsp" },
     { "kind": "process", "command": "npm" }
@@ -23,7 +23,7 @@
         "install": [
           {
             "via": "npm",
-            "command": "npm install --global --ignore-scripts \"https://github.com/tihaya-anon/winc-go-annotations/releases/download/v0.1.1/winc-go-annotations-0.1.1.tgz?download=1\""
+            "command": "npm install --global --ignore-scripts \"https://github.com/tihaya-anon/winc-go-annotations/releases/download/v0.2.0/winc-go-annotations-0.2.0.tgz?download=1\""
           }
         ]
       }

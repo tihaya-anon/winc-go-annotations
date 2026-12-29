@@ -351,8 +351,9 @@ function docNameSpans(comment: Node, names: string[], spans: Span[]): void {
     return { row: comment.startPosition.row + line, column };
   };
   for (const name of names) {
-    // A Go identifier is letters, digits and _, so the name needs no escaping.
-    const word = new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, 'gu');
+    // A serialized JSON name can contain regexp metacharacters even if a Go identifier cannot.
+    const literal = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const word = new RegExp(`(?<![\\p{L}\\p{N}_])${literal}(?![\\p{L}\\p{N}_])`, 'gu');
     for (const match of text.matchAll(word)) {
       const from = match.index;
       spans.push({ kind: 'docCommentName', start: at(from), end: at(from + name.length) });

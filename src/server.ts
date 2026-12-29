@@ -1,28 +1,42 @@
 import {
-  CompletionItemKind, createConnection, DiagnosticSeverity, MarkupKind,
+  CodeActionKind, CompletionItemKind, createConnection, DiagnosticSeverity, MarkupKind,
   PositionEncodingKind, ProposedFeatures, Range, TextDocuments, TextDocumentSyncKind,
-  type Position,
+  type CodeAction, type Position,
 } from 'vscode-languageserver/node.js';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import type { Tree } from 'web-tree-sitter';
 import { analyze, type Analysis } from './core/analyze.ts';
 import { createGoParser } from './core/goParser.ts';
 import { completeMarker } from './core/markerCompletion.ts';
-import { checkMarkers } from './core/markerDiagnostics.ts';
+import { checkMarkers, type MarkerIssue } from './core/markerDiagnostics.ts';
 import { markerHover } from './core/markerHover.ts';
 import { MarkerRegistry } from './core/markers.ts';
+import { annotationTokens, legend } from './semanticTokens.ts';
 import builtIn from './core/controller-gen-markers.json' with { type: 'json' };
 import pkg from '../package.json' with { type: 'json' };
 
 const { version } = pkg;
 const source = 'Go Annotations';
+const severity = {
+  error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information,
+};
+const compare = (a: Position, b: Position) => a.line - b.line || a.character - b.character;
+
+function toDiagnostic(issue: MarkerIssue) {
+  return {
+    range: Range.create(issue.start.row, issue.start.column, issue.end.row, issue.end.column),
+    severity: severity[issue.severity], code: issue.code, source, message: issue.message,
+  };
+}
 
 async function main(): Promise<void> {
   const parser = await createGoParser(__dirname);
   const registry = MarkerRegistry.fromHelp(builtIn.categories);
   const connection = createConnection(ProposedFeatures.all);
   const documents = new TextDocuments(TextDocument);
-  const cache = new Map<string, { version: number; tree: Tree; analysis: Analysis }>();
+  const cache = new Map<string, {
+    version: number; tree: Tree; analysis: Analysis; issues: MarkerIssue[];
+  }>();
 
   function parse(doc: TextDocument) {
     const prior = cache.get(doc.uri);
@@ -32,9 +46,9 @@ async function main(): Promise<void> {
     if (!tree) throw new Error('Go parser did not return a tree');
     try {
       const analysis = analyze(tree.rootNode, {
-        markers: true, structTags: false, docComments: false, registry,
+        markers: true, structTags: true, docComments: true, registry,
       });
-      const result = { version: doc.version, tree, analysis };
+      const result = { version: doc.version, tree, analysis, issues: checkMarkers(analysis.markers, registry) };
       cache.set(doc.uri, result);
       return result;
     } catch (error) {
@@ -75,6 +89,8 @@ async function main(): Promise<void> {
       textDocumentSync: TextDocumentSyncKind.Incremental,
       hoverProvider: true,
       completionProvider: { triggerCharacters: ['+', ':', ','] },
+      semanticTokensProvider: { legend, full: true },
+      codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
     },
   }));
 
@@ -109,16 +125,33 @@ async function main(): Promise<void> {
     });
   });
 
-  const severity = {
-    error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information,
-  };
+  connection.languages.semanticTokens.on(({ textDocument }) => {
+    const doc = documents.get(textDocument.uri);
+    return doc?.languageId === 'go' ? annotationTokens(parse(doc).analysis.spans) : { data: [] };
+  });
+
+  connection.onCodeAction(({ textDocument, range, context }) => {
+    const doc = documents.get(textDocument.uri);
+    if (doc?.languageId !== 'go' || (context.only && !context.only.includes(CodeActionKind.QuickFix))) return [];
+    const actions: CodeAction[] = [];
+    for (const issue of parse(doc).issues) {
+      if (!issue.fix) continue;
+      const diagnostic = toDiagnostic(issue);
+      const edit = diagnostic.range;
+      if (compare(edit.end, range.start) < 0 || compare(range.end, edit.start) < 0) continue;
+      actions.push({
+        title: issue.fix.title,
+        kind: CodeActionKind.QuickFix,
+        diagnostics: [diagnostic],
+        edit: { changes: { [doc.uri]: [{ range: edit, newText: issue.fix.text }] } },
+      });
+    }
+    return actions;
+  });
+
   documents.onDidChangeContent(({ document }) => {
     if (document.languageId !== 'go') return;
-    const { analysis } = parse(document);
-    const diagnostics = checkMarkers(analysis.markers, registry).map((issue) => ({
-      range: Range.create(issue.start.row, issue.start.column, issue.end.row, issue.end.column),
-      severity: severity[issue.severity], code: issue.code, source, message: issue.message,
-    }));
+    const diagnostics = parse(document).issues.map(toDiagnostic);
     void connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics });
   });
   documents.onDidClose(({ document }) => {

@@ -11,7 +11,10 @@ const uri = 'file:///sample.go';
 const pos = (line, character) => ({ line, character });
 
 test('built Winc server handles marker LSP requests and document updates', { timeout: 10000 }, async (t) => {
-  const child = spawn(process.execPath, [join(dist, 'server.cjs'), '--stdio'], { cwd: dist });
+  const installed = process.env.GO_ANNOTATIONS_LSP;
+  const child = installed
+    ? spawn(installed, ['--stdio'])
+    : spawn(process.execPath, [join(dist, 'server.cjs'), '--stdio'], { cwd: dist });
   const client = createProtocolConnection(new StreamMessageReader(child.stdout), new StreamMessageWriter(child.stdin));
   t.after(() => { client.dispose(); child.kill(); });
   const diagnostics = [];

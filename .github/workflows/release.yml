@@ -1,0 +1,57 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Get Winc 0.4.0 validation CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pkg=Winc-0.4.0-linux-x64.deb
+          gh release download v0.4.0 -R DEEIX-AI/Winc -p "$pkg" -D "$RUNNER_TEMP"
+          echo "b41f2f9d15b7cf090285f8a7755f0ee30917716e0a0eb7cd38a6a937068a4834  $RUNNER_TEMP/$pkg" | sha256sum --check
+          dpkg-deb -x "$RUNNER_TEMP/$pkg" "$RUNNER_TEMP/winc"
+          echo "WINC=$RUNNER_TEMP/winc/usr/bin/winc" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts
+      - run: sh scripts/pack-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winc-release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: winc-release
+          path: release
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "Go Annotations for Winc $GITHUB_REF_NAME" \
+            release/*.zip release/*.tgz

@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from 'node:fs/promises';
+import { chmod, copyFile, mkdir } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const dist = 'plugins/go-annotations/dist';
@@ -21,6 +21,7 @@ await build({
   format: 'cjs',
   platform: 'node',
   target: 'node22',
-  banner: { js: "const __importMetaUrl = require('node:url').pathToFileURL(__filename).href;" },
+  banner: { js: "#!/usr/bin/env node\nconst __importMetaUrl = require('node:url').pathToFileURL(__filename).href;" },
   define: { 'import.meta.url': '__importMetaUrl' },
 });
+await chmod(`${dist}/server.cjs`, 0o755);

@@ -12,7 +12,9 @@ import { checkMarkers } from './core/markerDiagnostics.ts';
 import { markerHover } from './core/markerHover.ts';
 import { MarkerRegistry } from './core/markers.ts';
 import builtIn from './core/controller-gen-markers.json' with { type: 'json' };
+import pkg from '../package.json' with { type: 'json' };
 
+const { version } = pkg;
 const source = 'Go Annotations';
 
 async function main(): Promise<void> {
@@ -67,7 +69,7 @@ async function main(): Promise<void> {
   }
 
   connection.onInitialize(() => ({
-    serverInfo: { name: source },
+    serverInfo: { name: source, version },
     capabilities: {
       positionEncoding: PositionEncodingKind.UTF16,
       textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -128,7 +130,11 @@ async function main(): Promise<void> {
   connection.listen();
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv.includes('--version')) {
+  console.log(version);
+} else {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

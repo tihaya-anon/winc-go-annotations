@@ -5,6 +5,8 @@
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22" },
+  "bin": { "go-annotations-lsp": "plugins/go-annotations/dist/server.cjs" },
+  "files": ["plugins/go-annotations/dist/"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",

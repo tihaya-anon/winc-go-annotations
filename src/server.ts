@@ -11,7 +11,6 @@ import { completeMarker } from './core/markerCompletion.ts';
 import { checkMarkers, type MarkerIssue } from './core/markerDiagnostics.ts';
 import { markerHover } from './core/markerHover.ts';
 import { MarkerRegistry } from './core/markers.ts';
-import { annotationTokens, legend } from './semanticTokens.ts';
 import builtIn from './core/controller-gen-markers.json' with { type: 'json' };
 import pkg from '../package.json' with { type: 'json' };
 
@@ -46,7 +45,7 @@ async function main(): Promise<void> {
     if (!tree) throw new Error('Go parser did not return a tree');
     try {
       const analysis = analyze(tree.rootNode, {
-        markers: true, structTags: true, docComments: true, registry,
+        markers: true, structTags: false, docComments: false, registry,
       });
       const result = { version: doc.version, tree, analysis, issues: checkMarkers(analysis.markers, registry) };
       cache.set(doc.uri, result);
@@ -89,7 +88,6 @@ async function main(): Promise<void> {
       textDocumentSync: TextDocumentSyncKind.Incremental,
       hoverProvider: true,
       completionProvider: { triggerCharacters: ['+', ':', ','] },
-      semanticTokensProvider: { legend, full: true },
       codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
     },
   }));
@@ -123,11 +121,6 @@ async function main(): Promise<void> {
         textEdit: { range: comment.range([from, to]), newText: insertText },
       };
     });
-  });
-
-  connection.languages.semanticTokens.on(({ textDocument }) => {
-    const doc = documents.get(textDocument.uri);
-    return doc?.languageId === 'go' ? annotationTokens(parse(doc).analysis.spans) : { data: [] };
   });
 
   connection.onCodeAction(({ textDocument, range, context }) => {

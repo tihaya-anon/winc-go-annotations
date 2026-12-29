@@ -32,7 +32,7 @@ test('built Winc server handles marker LSP requests and document updates', { tim
   const initialized = await client.sendRequest('initialize', { processId: process.pid, rootUri: null, capabilities: {} });
   assert.equal(initialized.capabilities.positionEncoding, 'utf-16');
   assert.deepEqual(initialized.capabilities.completionProvider.triggerCharacters, ['+', ':', ',']);
-  assert.equal(initialized.capabilities.semanticTokensProvider.full, true);
+  assert.equal(initialized.capabilities.semanticTokensProvider, undefined, 'leave semantic colors to gopls');
   assert.deepEqual(initialized.capabilities.codeActionProvider.codeActionKinds, ['quickfix']);
   await client.sendNotification('initialized', {});
 
@@ -50,13 +50,6 @@ test('built Winc server handles marker LSP requests and document updates', { tim
     '/*',
     '// +kubebuilder:validation:Minimum=1',
     '*/',
-    '',
-    '// +kubebuilder:validation:XValidation:rule="self > 0",message="positive"',
-    '// 🦉 Thing is a sample.',
-    'type Thing struct {',
-    '\t// weird[ is a serialized field name.',
-    '\tValue string `json:"weird[,omitempty"`',
-    '}',
   ];
   await client.sendNotification('textDocument/didOpen', { textDocument: { uri, languageId: 'go', version: 1, text: lines.join('\r\n') } });
   const first = await nextDiagnostics();
@@ -70,29 +63,6 @@ test('built Winc server handles marker LSP requests and document updates', { tim
   assert.equal(hover.range.start.character, lines[2].indexOf('+'));
   assert.equal(await request('hover', 8, 20), null);
   assert.deepEqual(await request('completion', 11, 20), []);
-
-  const { data } = await client.sendRequest('textDocument/semanticTokens/full', { textDocument: { uri } });
-  const legend = initialized.capabilities.semanticTokensProvider.legend.tokenTypes;
-  const tokens = [];
-  let line = 0;
-  let column = 0;
-  for (let i = 0; i < data.length; i += 5) {
-    const [down, offset, length, kind] = data.slice(i, i + 4);
-    const end = column + (i ? data[i - 3] : 0);
-    line += down;
-    column = down ? offset : column + offset;
-    if (i && !down) assert.ok(column >= end, 'tokens on one row must not overlap');
-    tokens.push([line, column, lines[line].slice(column, column + length), legend[kind]]);
-  }
-  const tokensOn = (row) => tokens.filter(([line]) => line === row).map((token) => token.slice(2));
-  assert.deepEqual(tokensOn(2), [['+', 'decorator'], ['kubebuilder:validation:Minimum', 'macro'], ['1', 'string']]);
-  assert.deepEqual(tokensOn(8), []);
-  assert.deepEqual(tokensOn(11), []);
-  assert.deepEqual(tokensOn(14).slice(2), [['rule', 'property'], ['"self > 0"', 'string'], ['message', 'property'], ['"positive"', 'string']]);
-  assert.deepEqual(tokensOn(15), [['Thing', 'type']]);
-  assert.equal(tokens.find(([line]) => line === 15)[1], lines[15].indexOf('Thing'));
-  assert.deepEqual(tokensOn(17), [['weird[', 'type']]);
-  assert.deepEqual(tokensOn(18), [['json', 'property'], ['weird[', 'string'], ['omitempty', 'parameter']]);
 
   const marker = 'kubebuilder:validation:Minimum';
   const items = await request('completion', 4, lines[4].indexOf('='));

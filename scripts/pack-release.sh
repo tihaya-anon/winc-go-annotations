@@ -8,9 +8,9 @@ const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const { name, version } = json('package.json');
 const plugin = json('plugins/go-annotations/plugin.json');
 assert.equal(plugin.version, version, 'Plugin and npm versions must match');
-const url = `https://github.com/tihaya-anon/winc-go-annotations/releases/download/v${version}/${name}-${version}.tgz`;
+const url = `https://github.com/tihaya-anon/winc-go-annotations/releases/download/v${version}/${name}-${version}.tgz?download=1`;
 assert.equal(plugin.contributes.languageServers[0].install[0].command,
-  `npm install --global --ignore-scripts ${url}`, 'Installer must match the release asset');
+  `npm install --global --ignore-scripts "${url}"`, 'Installer must match the release asset');
 if (process.env.GITHUB_REF_TYPE === 'tag') {
   assert.equal(process.env.GITHUB_REF_NAME, `v${version}`, 'Tag and package version must match');
 }

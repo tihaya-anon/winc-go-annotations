@@ -1,0 +1,30 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "id": "chihayaanon.go-annotations",
+  "name": "Go Annotations",
+  "version": "0.1.0",
+  "winc": ">=0.4.0",
+  "license": "MIT",
+  "description": "Kubebuilder marker hover, completion, and diagnostics for Go.",
+  "permissions": [{ "kind": "process", "command": "node" }],
+  "contributes": {
+    "settings": [
+      {
+        "key": "serverPath",
+        "type": "file",
+        "default": "",
+        "title": "Path to Go Annotations server.cjs"
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "go",
+        "command": "node",
+        "args": ["${setting:serverPath}", "--stdio"],
+        "auto": false
+      }
+    ]
+  }
+}

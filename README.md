@@ -17,7 +17,19 @@ winc plugin check .
 3. Under **Settings → Language Servers**, keep `gopls` as the primary server for Go and use **Add Server…** to add the `node` entry. Enable the server for the project when prompted.
 4. In a Go struct, type `// +kubebuilder:validation:` above a field and invoke language-server completion. Try hovering over `Minimum` in `// +kubebuilder:validation:Minimum=1`, or change it to `Minimun` to see a warning.
 
-For a WSL or SSH project, Node and the built `dist/` directory must be accessible on the project host. If the file picker gives you a local path, use **Custom Command…** for that host with `node "/absolute/host/path/to/dist/server.cjs" --stdio`, alongside `gopls`. Use an absolute path to Node if Winc cannot find it on the host's `PATH`.
+### WSL or SSH: configure the server directly
+
+Use the Winc window that's connected to your project host. You can skip loading the development plugin: it only advertises a server choice, and loading it or setting `serverPath` does not start a server.
+
+1. On the project host, use `command -v node` and find the absolute path of the built `dist/server.cjs`. Both paths must be valid on that host (Linux paths for WSL, not Windows or UNC paths).
+2. In **Settings → Language Servers**, open the `gopls` row menu and choose **Add Server… → Custom Command…**. Enter this command with your actual paths:
+
+   ```text
+   /absolute/path/to/node "/absolute/path/to/plugins/go-annotations/dist/server.cjs" --stdio
+   ```
+
+   Keep `gopls` in the first row. If the Go group names your WSL distribution or SSH host, this saves the command in that host's settings.
+3. Open a `.go` file and run **Start Language Server** from the command palette (or **Restart Language Server** if already running). Confirm startup if prompted. Click the language-server status in the status bar to check that both `gopls` and `node` are running. If `node` appears but fails to start, use its **Show Server Log** action.
 
 To share a development build, run the following from the repository root. Unpack the ZIP and load the extracted folder as a development plugin. Use a regular ZIP: Winc 0.4.0's `plugin pack` leaves out the server bundle because its path is supplied through a setting.
 
